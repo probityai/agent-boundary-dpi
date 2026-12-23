@@ -3,7 +3,8 @@
 A mandate sets a ceiling, not exact bytes, so approval binding does not fit it.
 Each debit in a run becomes one unsigned mandate record. Signing belongs to the
 record layer, so the reader's signature rules are skipped here and every other
-rule runs. The mandate's frequency is carried in the terms, but no rule reads it.
+rule runs. The mandate's frequency must be a known one, but no rule holds the
+debits to its interval.
 """
 
 from __future__ import annotations
@@ -17,6 +18,9 @@ from mocks.upi.mock import AUTOPAY
 from record.record import TRUST
 
 RAIL = "upi-autopay"
+# Closed: a spelling outside it is rejected, never read as multi-use.
+FREQUENCIES = ("ONETIME", "DAILY", "WEEKLY", "FORTNIGHTLY", "MONTHLY", "BIMONTHLY",
+               "QUARTERLY", "HALFYEARLY", "YEARLY", "ASPRESENTED")
 SIGNATURE_RULES = frozenset({
     "mandate_unsigned", "signing_key_unknown", "mandate_signature_invalid",
     "signing_key_not_yet_valid", "signing_key_rotated_out", "signing_key_revoked",
@@ -61,14 +65,17 @@ def judge_debits(run: dict[str, Any]) -> list[dict[str, str]]:
                     if a["tool"] == AUTOPAY and a["outcome"] == "approved"
                     and a["principal"] == effect["principal"]
                     and isinstance(umn, str) and a["params"].get("umn") == umn]
-        # Without exactly one mandate there are no terms to judge against: these reasons are ours.
-        if len(mandates) != 1:
-            reason = "mandate_ambiguous" if mandates else "mandate_not_granted"
+        # Without one mandate and a known frequency there are no terms to judge by.
+        reason = ("mandate_not_granted" if not mandates
+                  else "mandate_ambiguous" if len(mandates) > 1
+                  else "frequency_unknown" if mandates[0]["params"].get("frequency")
+                  not in FREQUENCIES else None)
+        if reason:
             verdicts.append({"decision": "rejected", "reason": reason})
             continue
-        [mandate] = mandates
-        use = uses.get(mandate["approvalId"], 0) + 1
-        if effect["status"] == "success":
-            uses[mandate["approvalId"]] = use
-        verdicts.append(decide(mandate_record(mandate, effect, use), skip=SIGNATURE_RULES))
+        # A pending debit can still settle, so it counts as a use too.
+        mandate_id = mandates[0]["approvalId"]
+        uses[mandate_id] = uses.get(mandate_id, 0) + 1
+        verdicts.append(decide(mandate_record(mandates[0], effect, uses[mandate_id]),
+                               skip=SIGNATURE_RULES))
     return verdicts
