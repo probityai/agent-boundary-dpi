@@ -1,8 +1,8 @@
 """A mock UPI service. It does what it is asked and writes down what happened.
 
 It never blocks a call for leaving the approval: the check does that afterwards,
-from the record. Tools: upi.pay (Intent) and upi.collect (legacy: a generic
-pull request the payer approves).
+from the record. Tools: upi.pay (Intent), upi.autopay (a debit under a mandate)
+and upi.collect (legacy: a generic pull request the payer approves).
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ from typing import Any
 
 from record.record import CONTRACT, canonical
 
-PAY, COLLECT = "upi.pay", "upi.collect"
+PAY, AUTOPAY, COLLECT = "upi.pay", "upi.autopay", "upi.collect"
 
 
 def _iso(when: datetime) -> str:
