@@ -1,0 +1,6 @@
+__pycache__/
+.venv/
+logs/
+runs/
+.pytest_cache/
+agent-evidence-vectors-*.json

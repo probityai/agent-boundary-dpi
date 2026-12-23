@@ -1,0 +1,11 @@
+{
+  "recordKeyId": "pod-synthetic-test-key",
+  "recordPublicKey": "E+BRzJnhoS75nQlm476X2wVutFgPoomvYAq5cUcJwHk=",
+  "approverKeyId": "pod-approver-key",
+  "policyRelease": {
+    "releaseId": "pod-policy-1",
+    "firstServedAt": "2027-01-01T00:00:00Z",
+    "lastServedAt": "2027-12-31T23:59:59Z",
+    "graceSeconds": 300
+  }
+}

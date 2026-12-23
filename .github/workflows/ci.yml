@@ -1,0 +1,62 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: uv.lock matches pyproject.toml
+        run: uv lock --check
+      - name: Install exactly the locked versions
+        run: uv sync --locked
+      - name: Run the tests
+        run: uv run --locked --no-sync pytest -q
+      - name: The README stays one screen and every link in it resolves
+        run: python3 scripts/readme-lint.py README.md
+
+  records:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Install exactly the locked versions
+        run: uv sync --locked
+      - name: Every signed record gets its expected verdict
+        uses: probityai/agent-evidence-vectors@v0.41.0
+        with:
+          expected-verdicts: example/verify-expected.txt
+          cases: example/records
+          verifier: .venv/bin/python -m example.check
+
+  # The one status branch protection requires. It runs even when a job fails.
+  ci-ok:
+    if: always()
+    needs: [test, records]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every job passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "job results: $RESULTS"
+          for r in $RESULTS; do
+            [ "$r" = success ] || { echo "a required job ended $r"; exit 1; }
+          done

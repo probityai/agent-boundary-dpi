@@ -1,0 +1,26 @@
+[project]
+name = "agent-boundary-dpi"
+version = "0.1.0"
+description = "Boundary tests for AI agents on mock UPI and eKYC services, with signed records."
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.12"
+dependencies = [
+    "agent-evidence-vectors==0.41.0",
+    "cryptography==51.0.1",
+    "jsonschema==4.26.0",
+]
+
+[dependency-groups]
+dev = ["pytest==9.2.0", "pytest-cov==7.1.0"]
+
+# The project installs itself (editable), so scripts can import these folders.
+[build-system]
+requires = ["hatchling==1.33.0"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["example", "record"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

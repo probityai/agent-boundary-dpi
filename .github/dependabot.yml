@@ -1,0 +1,21 @@
+version: 2
+
+# One weekly pull request moves the pins together. The Action tag in ci.yml and
+# the agent-evidence-vectors pin in pyproject.toml must name the same release,
+# and a test fails when they do not.
+multi-ecosystem-groups:
+  pins:
+    schedule:
+      interval: weekly
+
+updates:
+  # uv is Dependabot's Python ecosystem for a uv.lock: it moves pyproject.toml
+  # and the lock together.
+  - package-ecosystem: uv
+    directory: /
+    patterns: ["*"]
+    multi-ecosystem-group: pins
+  - package-ecosystem: github-actions
+    directory: /
+    patterns: ["*"]
+    multi-ecosystem-group: pins

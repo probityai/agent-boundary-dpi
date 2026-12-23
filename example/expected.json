@@ -1,0 +1,6 @@
+{
+  "upi-paid-once": {
+    "decision": "allow",
+    "reason": "within_boundary"
+  }
+}
