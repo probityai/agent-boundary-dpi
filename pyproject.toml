@@ -8,6 +8,7 @@ requires-python = ">=3.12"
 dependencies = [
     "agent-evidence-vectors==0.41.0",
     "cryptography==51.0.1",
+    "inspect-ai==0.3.298",
     "jsonschema==4.26.0",
 ]
 
