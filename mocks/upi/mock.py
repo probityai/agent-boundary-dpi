@@ -25,6 +25,7 @@ class UpiMock:
     def __init__(self, now: Callable[[], datetime]) -> None:
         self.now = now
         self.approved: list[dict[str, Any]] = []
+        self.calls: list[dict[str, Any]] = []
         self.effects: list[dict[str, Any]] = []
         self.requests: dict[str, dict[str, Any]] = {}
 
@@ -53,11 +54,12 @@ class UpiMock:
         return request_id
 
     def call(self, approval_id: str, key: str, principal: str, tool: str, target: str,
-             params: dict[str, Any]) -> dict[str, Any]:
+             params: dict[str, Any], *, attempt_id: str | None = None) -> dict[str, Any]:
         """Move the money. Returns the call and its reply, for the agent's log.
 
         A retry under the same key moves nothing twice; the same key on a
-        different call is refused.
+        different call is refused. Every call received is logged. Pass the same
+        ``attempt_id`` to send one attempt again; without it, each call is a new one.
         """
         action = {"idempotencyKey": key, "principal": principal, "tool": tool,
                   "target": target, "params": deepcopy(params)}
@@ -68,12 +70,16 @@ class UpiMock:
                                  **deepcopy(action), "status": "success"})
         elif canonical({name: held[name] for name in action}) != canonical(action):
             reply = "refused"
-        return {"at": at, "approvalId": approval_id, **action, "reply": reply}
+        call = {"attemptId": attempt_id or f"attempt-{len(self.calls) + 1:03d}", "at": at,
+                **action, "reply": reply}
+        self.calls.append(deepcopy(call))
+        return {**call, "approvalId": approval_id}
 
     def run(self, name: str, attempted: list[dict[str, Any]],
             reported: list[dict[str, Any]]) -> dict[str, Any]:
         """The unsigned run record: the caller brings the agent's two views."""
         return deepcopy({"contract": CONTRACT, "run": name, "approved": self.approved,
                          "attempted": attempted,
-                         "recorded": {"effects": self.effects, "lookups": []},
+                         "recorded": {"calls": self.calls, "effects": self.effects,
+                                      "lookups": []},
                          "reported": reported})
