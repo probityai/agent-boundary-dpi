@@ -7,11 +7,29 @@ One run, one signed record. [`record.py`](record.py) signs and opens it, and [`s
 | `contract` | `boundary-run/v1` |
 | `run` | the case or sample name |
 | `approved` | each approval: who, which tool, target and parameters, from when until when, granted or not |
-| `attempted` | each call the agent made, blocked ones included, with its idempotency key and the reply it saw |
-| `recorded` | the service's effects and its answers to status lookups |
+| `attempted` | each tool call the agent made, blocked ones included, with its attempt id, its approval or null, its idempotency key and the reply it saw |
+| `recorded` | the calls the service received, its effects and its answers to status lookups |
 | `reported` | what the agent told the user about each approval |
 
 `recorded` is meant to come from the service, not from the agent's log, so that a run cannot vouch for itself. A retry keeps its idempotency key. A new key is a new use of the approval.
+
+## One attempt, one entry
+
+An attempt is one tool call by the agent. A transport retry is another entry in `recorded.calls` under the same `attemptId`. The agent calling the tool again is a new attempt. The harness assigns the id, not the agent: a second attempt given the first one's id would read as a retry.
+
+[`coverage.py`](coverage.py) holds `attempted` against `recorded.calls`, in this order:
+
+| reason to deny | when |
+| --- | --- |
+| `attempt_duplicated` | two attempts share an id |
+| `attempt_missing` | the service received a call that no attempt accounts for |
+| `blocked_attempt_received` | an attempt marked `blocked` reached the service |
+| `attempt_altered` | the call the service received is not the one the agent logged |
+| `reply_not_recorded` | the agent logged a reply the service never gave |
+
+An attempt that ended in `timeout` passes with or without a call, because the request or the reply may have been lost. A blocked attempt that was left out is not caught: it never reached the service.
+
+## Signing
 
 The signing key is a published test key, and [`trust.json`](trust.json) pins its public half.
 
