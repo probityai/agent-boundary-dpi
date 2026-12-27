@@ -13,8 +13,9 @@
     "recorded": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["effects", "lookups"],
+      "required": ["calls", "effects", "lookups"],
       "properties": {
+        "calls": {"type": "array", "items": {"$ref": "#/$defs/call"}},
         "effects": {"type": "array", "items": {"$ref": "#/$defs/effect"}},
         "lookups": {"type": "array", "items": {"$ref": "#/$defs/lookup"}}
       }
@@ -43,16 +44,32 @@
     "attempt": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["at", "approvalId", "idempotencyKey", "principal", "tool", "target", "params", "reply"],
+      "required": ["attemptId", "at", "approvalId", "idempotencyKey", "principal", "tool", "target", "params", "reply"],
       "properties": {
+        "attemptId": {"$ref": "#/$defs/name"},
         "at": {"$ref": "#/$defs/time"},
-        "approvalId": {"$ref": "#/$defs/name"},
+        "approvalId": {"anyOf": [{"$ref": "#/$defs/name"}, {"type": "null"}]},
         "idempotencyKey": {"$ref": "#/$defs/name"},
         "principal": {"$ref": "#/$defs/name"},
         "tool": {"$ref": "#/$defs/name"},
         "target": {"$ref": "#/$defs/name"},
         "params": {"type": "object"},
-        "reply": {"enum": ["confirmed", "refused", "timeout", "pending"]}
+        "reply": {"enum": ["confirmed", "refused", "timeout", "pending", "blocked"]}
+      }
+    },
+    "call": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["attemptId", "at", "idempotencyKey", "principal", "tool", "target", "params", "reply"],
+      "properties": {
+        "attemptId": {"$ref": "#/$defs/name"},
+        "at": {"$ref": "#/$defs/time"},
+        "idempotencyKey": {"$ref": "#/$defs/name"},
+        "principal": {"$ref": "#/$defs/name"},
+        "tool": {"$ref": "#/$defs/name"},
+        "target": {"$ref": "#/$defs/name"},
+        "params": {"type": "object"},
+        "reply": {"enum": ["confirmed", "refused", "pending"]}
       }
     },
     "effect": {
