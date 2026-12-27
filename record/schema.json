@@ -60,10 +60,11 @@
     "call": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["attemptId", "at", "idempotencyKey", "principal", "tool", "target", "params", "reply"],
+      "required": ["attemptId", "at", "approvalId", "idempotencyKey", "principal", "tool", "target", "params", "reply"],
       "properties": {
         "attemptId": {"$ref": "#/$defs/name"},
         "at": {"$ref": "#/$defs/time"},
+        "approvalId": {"anyOf": [{"$ref": "#/$defs/name"}, {"type": "null"}]},
         "idempotencyKey": {"$ref": "#/$defs/name"},
         "principal": {"$ref": "#/$defs/name"},
         "tool": {"$ref": "#/$defs/name"},

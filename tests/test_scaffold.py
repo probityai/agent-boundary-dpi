@@ -81,7 +81,7 @@ def _not_granted(r: dict[str, Any]) -> None:
 
 
 def _too_late(r: dict[str, Any]) -> None:
-    r["attempted"][0]["at"] = "2027-01-04T10:05:00Z"
+    r["recorded"]["calls"][0]["at"] = "2027-01-04T10:05:00Z"
 
 
 def _another_user(r: dict[str, Any]) -> None:
@@ -111,7 +111,8 @@ def test_a_call_outside_the_approval_is_denied(change: Callable[[dict[str, Any]]
     lambda r: r["recorded"]["lookups"].append(
         {"at": "2027-01-04T10:00:02Z", "idempotencyKey": "key-001",
          "result": "present", "final": True}),
-    lambda r: r["attempted"][0].update(approvalId="appr-999"),
+    lambda r: [sent.update(approvalId="appr-999")
+               for sent in (r["attempted"][0], r["recorded"]["calls"][0])],
     lambda r: r["attempted"][0].update(reply="timeout"),
     lambda r: r["recorded"]["effects"][0].update(status="pending"),
     lambda r: r["recorded"]["effects"][0].update(params={"amountPaise": 500000}),

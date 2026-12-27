@@ -14,7 +14,7 @@ from typing import Any
 
 from record.record import canonical
 
-SENT = ("idempotencyKey", "principal", "tool", "target", "params")
+SENT = ("approvalId", "idempotencyKey", "principal", "tool", "target", "params")
 
 
 def _sent(entry: dict[str, Any]) -> bytes:
@@ -22,7 +22,10 @@ def _sent(entry: dict[str, Any]) -> bytes:
 
 
 def coverage_failure(record: dict[str, Any]) -> str | None:
-    """Why the two sources disagree, or None. The record must fit schema.json."""
+    """Why the two sources disagree, or None. The record must fit schema.json.
+
+    None says only that they agree. It is not a verdict on the run.
+    """
     attempts = {attempt["attemptId"]: attempt for attempt in record["attempted"]}
     if len(attempts) != len(record["attempted"]):
         return "attempt_duplicated"

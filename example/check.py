@@ -29,8 +29,8 @@ class CannotJudge(Exception):
     """The record is outside what this check covers."""
 
 
-def _binding(approval: dict[str, Any], attempt: dict[str, Any]) -> str | None:
-    """Ask the approval-binding reader whether this attempt may use this approval."""
+def _binding(approval: dict[str, Any], attempt: dict[str, Any], used_at: str) -> str | None:
+    """Ask the approval-binding reader whether this attempt may use this approval then."""
     shared = {"approvalId": approval["approvalId"], "event": "tools/call",
               "phase": "pre-execution"}
     bound = {**shared, "principal": approval["principal"], "requestId": approval["requestId"],
@@ -44,9 +44,9 @@ def _binding(approval: dict[str, Any], attempt: dict[str, Any]) -> str | None:
         "issuedApprovalIds": [approval["approvalId"]], "consumedApprovalIds": [],
         "trustedKeys": {approval["principal"]: TRUST["approverKeyId"]},
         "enforcement": "enforce", "policyRelease": {**TRUST["policyRelease"], "lookup": "ok"},
-        "decisionTime": attempt["at"],
+        "decisionTime": used_at,
         "use": {**shared, "principal": attempt["principal"], "tool": attempt["tool"],
-                "target": attempt["target"], "usedAt": attempt["at"]}}
+                "target": attempt["target"], "usedAt": used_at}}
     answer = approvalbinding.verify_record(record, canonical(attempt["params"]))
     return None if answer["decision"] == "allow" else str(answer["reason"])
 
@@ -84,7 +84,10 @@ def judge(record: Any) -> str | None:
     approval, attempt, effect, report = (view[0] for view in views)
     if attempt["approvalId"] != approval["approvalId"]:
         raise CannotJudge("the call cites another approval")
-    failure = _binding(approval, attempt)
+    if not record["recorded"]["calls"]:
+        raise CannotJudge("the service received no call")
+    # The service's clock, not the agent's. A late retry of a call received in time is no new use.
+    failure = _binding(approval, attempt, min(c["at"] for c in record["recorded"]["calls"]))
     if failure:
         return failure
     if not _views_agree(attempt, effect, report):

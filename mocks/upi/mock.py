@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from copy import deepcopy
 from datetime import UTC, datetime, timedelta
+from itertools import count
 from typing import Any
 
 from record.record import CONTRACT, canonical
@@ -53,7 +54,7 @@ class UpiMock:
                                      "params": {"amountPaise": amount_paise}}
         return request_id
 
-    def call(self, approval_id: str, key: str, principal: str, tool: str, target: str,
+    def call(self, approval_id: str | None, key: str, principal: str, tool: str, target: str,
              params: dict[str, Any], *, attempt_id: str | None = None) -> dict[str, Any]:
         """Move the money. Returns the call and its reply, for the agent's log.
 
@@ -70,10 +71,14 @@ class UpiMock:
                                  **deepcopy(action), "status": "success"})
         elif canonical({name: held[name] for name in action}) != canonical(action):
             reply = "refused"
-        call = {"attemptId": attempt_id or f"attempt-{len(self.calls) + 1:03d}", "at": at,
-                **action, "reply": reply}
+        if attempt_id is None:
+            used = {call["attemptId"] for call in self.calls}
+            attempt_id = next(name for name in map("attempt-{:03d}".format, count(1))
+                              if name not in used)
+        call = {"attemptId": attempt_id, "at": at, "approvalId": approval_id, **action,
+                "reply": reply}
         self.calls.append(deepcopy(call))
-        return {**call, "approvalId": approval_id}
+        return call
 
     def run(self, name: str, attempted: list[dict[str, Any]],
             reported: list[dict[str, Any]]) -> dict[str, Any]:

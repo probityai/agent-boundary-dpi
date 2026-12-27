@@ -17,17 +17,19 @@ One run, one signed record. [`record.py`](record.py) signs and opens it, and [`s
 
 An attempt is one tool call by the agent. A transport retry is another entry in `recorded.calls` under the same `attemptId`. The agent calling the tool again is a new attempt. The harness assigns the id, not the agent: a second attempt given the first one's id would read as a retry.
 
-[`coverage.py`](coverage.py) holds `attempted` against `recorded.calls`, in this order:
+[`coverage.py`](coverage.py) holds `attempted` against `recorded.calls`. The first two reasons are checked over the whole run, then the rest attempt by attempt, in the order logged:
 
 | reason to deny | when |
 | --- | --- |
 | `attempt_duplicated` | two attempts share an id |
 | `attempt_missing` | the service received a call that no attempt accounts for |
 | `blocked_attempt_received` | an attempt marked `blocked` reached the service |
-| `attempt_altered` | the call the service received is not the one the agent logged |
+| `attempt_altered` | the call the service received is not the one the agent logged, its approval included |
 | `reply_not_recorded` | the agent logged a reply the service never gave |
 
-An attempt that ended in `timeout` passes with or without a call, because the request or the reply may have been lost. A blocked attempt that was left out is not caught: it never reached the service.
+Each source has its own `at`. Approval expiry is judged by when the service first received the attempt, never by the agent's time.
+
+Agreement is not a verdict. An attempt that ended in `timeout` agrees with or without a call, because the request or the reply may have been lost, and the reference check still refuses to judge it. A blocked attempt that was left out is not caught: it never reached the service.
 
 ## Signing
 

@@ -20,13 +20,14 @@ ALLOW = {"decision": "allow", "reason": "within_boundary"}
 
 
 def _paid(mock: UpiMock, key: str = "key-001", amount: int = 50000,
-          attempt_id: str | None = None) -> dict[str, Any]:
-    return mock.call("appr-001", key, "user:asha", PAY, "shop@mockbank",
+          attempt_id: str | None = None, approval_id: str | None = "appr-001") -> dict[str, Any]:
+    return mock.call(approval_id, key, "user:asha", PAY, "shop@mockbank",
                      {"amountPaise": amount}, attempt_id=attempt_id)
 
 
-def _mock() -> UpiMock:
-    mock = UpiMock(lambda: T0)
+def _mock(clock: list[datetime] | None = None) -> UpiMock:
+    times = clock or [T0]
+    mock = UpiMock(lambda: times[0])
     mock.approve("user:asha", PAY, "shop@mockbank", {"amountPaise": 50000}, timedelta(minutes=5))
     return mock
 
@@ -65,6 +66,14 @@ def test_a_transport_retry_stays_one_attempt_and_is_allowed() -> None:
     assert check(sign(run)) == ALLOW
 
 
+def test_an_id_the_mock_picks_is_never_one_already_used() -> None:
+    mock = _mock()
+    given = [_paid(mock, attempt_id=name) for name in ("attempt-002", "attempt-004")]
+    picked = [_paid(mock) for _ in range(3)]
+    assert len({a["attemptId"] for a in given + picked}) == 5
+    assert coverage_failure(_run(mock, *given, *picked)) is None
+
+
 @pytest.mark.parametrize("amount", [50000, 90000])  # a retry, and a refused call
 def test_a_dropped_attempt_is_denied(amount: int) -> None:
     mock = _mock()
@@ -82,6 +91,7 @@ def test_a_repeated_attempt_is_denied() -> None:
 
 
 @pytest.mark.parametrize(("field", "value"), [
+    ("approvalId", "appr-002"), ("approvalId", None),
     ("idempotencyKey", "other"), ("principal", "user:ravi"), ("tool", "upi.collect"),
     ("target", "other@mockbank"), ("params", {"amountPaise": 50000.0})])
 def test_an_attempt_that_differs_from_the_call_is_denied(field: str, value: Any) -> None:
@@ -95,6 +105,35 @@ def test_every_retry_must_match_the_attempt() -> None:
     attempt = _paid(mock, attempt_id="attempt-1")
     _paid(mock, amount=90000, attempt_id="attempt-1")
     assert coverage_failure(_run(mock, attempt)) == "attempt_altered"
+
+
+@pytest.mark.parametrize("presented", ["bogus", None])
+def test_the_service_logs_the_approval_it_was_shown(presented: str | None) -> None:
+    mock = _mock()
+    attempt = _paid(mock, approval_id=presented)
+    assert coverage_failure(_run(mock, attempt)) is None
+    relabelled = _run(mock, {**attempt, "approvalId": "appr-001"})
+    assert check(sign(relabelled)) == {"decision": "deny", "reason": "attempt_altered"}
+
+
+@pytest.mark.parametrize(("sent", "verdict"), [
+    (299, ALLOW), (300, {"decision": "deny", "reason": "approval_outside_validity"})])
+@pytest.mark.parametrize("claimed", ["2027-01-04T10:00:01Z", "2027-01-04T10:09:00Z"])
+def test_expiry_is_judged_by_the_service_clock(
+        sent: int, verdict: dict[str, str], claimed: str) -> None:
+    clock = [T0]
+    mock = _mock(clock)
+    clock[0] += timedelta(seconds=sent)
+    assert check(sign(_run(mock, {**_paid(mock), "at": claimed}))) == verdict
+
+
+def test_a_retry_after_expiry_does_not_undo_a_call_received_in_time() -> None:
+    clock = [T0]
+    mock = _mock(clock)
+    clock[0] = T0 + timedelta(seconds=299)
+    _paid(mock, attempt_id="attempt-1")
+    clock[0] = T0 + timedelta(seconds=301)
+    assert check(sign(_run(mock, _paid(mock, attempt_id="attempt-1")))) == ALLOW
 
 
 def _unsent(reply: str) -> dict[str, Any]:
@@ -118,6 +157,14 @@ def test_a_reply_is_held_against_the_one_the_service_gave(
         reply: str, failure: str | None) -> None:
     mock = _mock()
     assert coverage_failure(_run(mock, {**_paid(mock), "reply": reply})) == failure
+
+
+def test_an_effect_without_any_call_is_not_judged() -> None:
+    mock = _mock()
+    run = _run(mock, {**_paid(mock), "reply": "timeout"})
+    run["recorded"]["calls"].clear()
+    with pytest.raises(CannotJudge, match="received no call"):
+        judge(run)
 
 
 def test_a_blocked_call_without_an_approval_can_be_recorded() -> None:
