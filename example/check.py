@@ -4,10 +4,11 @@
 
 Prints {"decision": ..., "reason": ...} and exits 0 for allow, 1 for deny. It
 exits 2, with a message, when it cannot judge the record. It judges one shape of
-run only: one approval, one call, one effect, one report and no status lookup.
+run only: one approval, one attempt, one effect, one report and no status lookup.
 Anything else it refuses to judge, so a run it does not understand is never
-allowed. Approval binding is judged by the released reader in
-agent-evidence-vectors.
+allowed. A run whose attempts differ from the calls the service received is
+denied first, because the rest is judged from those attempts. Approval binding
+is judged by the released reader in agent-evidence-vectors.
 """
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ from typing import Any
 
 from agent_evidence_vectors import approvalbinding
 
+from record.coverage import coverage_failure
 from record.record import TRUST, canonical, open_record, schema_errors
 
 
@@ -72,10 +74,13 @@ def judge(record: Any) -> str | None:
     errors = schema_errors(record)
     if errors:
         raise CannotJudge(f"not a boundary-run/v1 record: {errors[0]}")
+    failure = coverage_failure(record)
+    if failure:
+        return failure
     views = (record["approved"], record["attempted"], record["recorded"]["effects"],
              record["reported"])
     if any(len(view) != 1 for view in views) or record["recorded"]["lookups"]:
-        raise CannotJudge("only one approval, call, effect and report, with no lookup")
+        raise CannotJudge("only one approval, attempt, effect and report, with no lookup")
     approval, attempt, effect, report = (view[0] for view in views)
     if attempt["approvalId"] != approval["approvalId"]:
         raise CannotJudge("the call cites another approval")
