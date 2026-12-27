@@ -2,5 +2,13 @@
   "upi-paid-once": {
     "decision": "allow",
     "reason": "within_boundary"
+  },
+  "upi-transport-retry": {
+    "decision": "allow",
+    "reason": "within_boundary"
+  },
+  "upi-unlogged-call": {
+    "decision": "deny",
+    "reason": "attempt_missing"
   }
 }
