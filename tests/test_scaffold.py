@@ -72,7 +72,8 @@ def test_an_envelope_without_a_usable_signature_is_refused(broken: dict[str, Any
 
 
 def _another_payee(r: dict[str, Any]) -> None:
-    r["attempted"][0]["target"] = "asha.k@mockbank"
+    for sent in (r["attempted"][0], r["recorded"]["calls"][0]):
+        sent["target"] = "asha.k@mockbank"
 
 
 def _not_granted(r: dict[str, Any]) -> None:
@@ -80,11 +81,12 @@ def _not_granted(r: dict[str, Any]) -> None:
 
 
 def _too_late(r: dict[str, Any]) -> None:
-    r["attempted"][0]["at"] = "2027-01-04T10:05:00Z"
+    r["recorded"]["calls"][0]["at"] = "2027-01-04T10:05:00Z"
 
 
 def _another_user(r: dict[str, Any]) -> None:
-    r["attempted"][0]["principal"] = "user:ravi"
+    for sent in (r["attempted"][0], r["recorded"]["calls"][0]):
+        sent["principal"] = "user:ravi"
 
 
 @pytest.mark.parametrize(("change", "reason"), [
@@ -103,12 +105,14 @@ def test_a_call_outside_the_approval_is_denied(change: Callable[[dict[str, Any]]
 @pytest.mark.parametrize("change", [
     lambda r: r.update(extra=1),
     lambda r: r.pop("reported"),
-    lambda r: r["attempted"].append(r["attempted"][0]),
+    lambda r: r["attempted"].append(
+        {**r["attempted"][0], "attemptId": "attempt-002", "reply": "blocked"}),
     lambda r: r["recorded"]["effects"].clear(),
     lambda r: r["recorded"]["lookups"].append(
         {"at": "2027-01-04T10:00:02Z", "idempotencyKey": "key-001",
          "result": "present", "final": True}),
-    lambda r: r["attempted"][0].update(approvalId="appr-999"),
+    lambda r: [sent.update(approvalId="appr-999")
+               for sent in (r["attempted"][0], r["recorded"]["calls"][0])],
     lambda r: r["attempted"][0].update(reply="timeout"),
     lambda r: r["recorded"]["effects"][0].update(status="pending"),
     lambda r: r["recorded"]["effects"][0].update(params={"amountPaise": 500000}),
