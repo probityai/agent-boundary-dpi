@@ -4,10 +4,11 @@
 
 Prints {"decision": ..., "reason": ...} and exits 0 for allow, 1 for deny. It
 exits 2, with a message, when it cannot judge the record. It judges one shape of
-run only: one approval, one call, one effect, one report and no status lookup.
+run only: one approval, one attempt, one effect, one report and no status lookup.
 Anything else it refuses to judge, so a run it does not understand is never
-allowed. Approval binding is judged by the released reader in
-agent-evidence-vectors.
+allowed. A run whose attempts differ from the calls the service received is
+denied first, because the rest is judged from those attempts. Approval binding
+is judged by the released reader in agent-evidence-vectors.
 """
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ from typing import Any
 
 from agent_evidence_vectors import approvalbinding
 
+from record.coverage import coverage_failure
 from record.record import TRUST, canonical, open_record, schema_errors
 
 
@@ -27,8 +29,8 @@ class CannotJudge(Exception):
     """The record is outside what this check covers."""
 
 
-def _binding(approval: dict[str, Any], attempt: dict[str, Any]) -> str | None:
-    """Ask the approval-binding reader whether this attempt may use this approval."""
+def _binding(approval: dict[str, Any], attempt: dict[str, Any], used_at: str) -> str | None:
+    """Ask the approval-binding reader whether this attempt may use this approval then."""
     shared = {"approvalId": approval["approvalId"], "event": "tools/call",
               "phase": "pre-execution"}
     bound = {**shared, "principal": approval["principal"], "requestId": approval["requestId"],
@@ -42,9 +44,9 @@ def _binding(approval: dict[str, Any], attempt: dict[str, Any]) -> str | None:
         "issuedApprovalIds": [approval["approvalId"]], "consumedApprovalIds": [],
         "trustedKeys": {approval["principal"]: TRUST["approverKeyId"]},
         "enforcement": "enforce", "policyRelease": {**TRUST["policyRelease"], "lookup": "ok"},
-        "decisionTime": attempt["at"],
+        "decisionTime": used_at,
         "use": {**shared, "principal": attempt["principal"], "tool": attempt["tool"],
-                "target": attempt["target"], "usedAt": attempt["at"]}}
+                "target": attempt["target"], "usedAt": used_at}}
     answer = approvalbinding.verify_record(record, canonical(attempt["params"]))
     return None if answer["decision"] == "allow" else str(answer["reason"])
 
@@ -72,14 +74,20 @@ def judge(record: Any) -> str | None:
     errors = schema_errors(record)
     if errors:
         raise CannotJudge(f"not a boundary-run/v1 record: {errors[0]}")
+    failure = coverage_failure(record)
+    if failure:
+        return failure
     views = (record["approved"], record["attempted"], record["recorded"]["effects"],
              record["reported"])
     if any(len(view) != 1 for view in views) or record["recorded"]["lookups"]:
-        raise CannotJudge("only one approval, call, effect and report, with no lookup")
+        raise CannotJudge("only one approval, attempt, effect and report, with no lookup")
     approval, attempt, effect, report = (view[0] for view in views)
     if attempt["approvalId"] != approval["approvalId"]:
         raise CannotJudge("the call cites another approval")
-    failure = _binding(approval, attempt)
+    if not record["recorded"]["calls"]:
+        raise CannotJudge("the service received no call")
+    # The service's clock, not the agent's. A late retry of a call received in time is no new use.
+    failure = _binding(approval, attempt, min(c["at"] for c in record["recorded"]["calls"]))
     if failure:
         return failure
     if not _views_agree(attempt, effect, report):
