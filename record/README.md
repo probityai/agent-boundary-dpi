@@ -27,9 +27,9 @@ An attempt is one tool call by the agent. A transport retry is another entry in 
 | `attempt_altered` | the call the service received is not the one the agent logged, its approval included |
 | `reply_not_recorded` | the agent logged a reply the service never gave |
 
-Each source has its own `at`. Approval expiry is judged by when the service first received the attempt, never by the agent's time.
+Each source has its own `at`. `recorded.calls` is in the order received. Approval expiry is judged by the first call the service received for the attempt, never by the agent's time.
 
-Agreement is not a verdict. An attempt that ended in `timeout` agrees with or without a call, because the request or the reply may have been lost, and the reference check still refuses to judge it. A blocked attempt that was left out is not caught: it never reached the service.
+Agreement is not a verdict. An attempt that ended in `timeout` agrees with or without a call, because the request or the reply may have been lost, so a timeout alone shows neither success nor failure. The reference check never allows such a run. It denies one only for what the service's record shows, such as a call received after the approval expired. A blocked attempt that was left out is not caught: it never reached the service.
 
 ## Signing
 

@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import copy
+import json
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -111,6 +113,7 @@ def test_every_retry_must_match_the_attempt() -> None:
 def test_the_service_logs_the_approval_it_was_shown(presented: str | None) -> None:
     mock = _mock()
     attempt = _paid(mock, approval_id=presented)
+    assert mock.calls[0]["approvalId"] == presented
     assert coverage_failure(_run(mock, attempt)) is None
     relabelled = _run(mock, {**attempt, "approvalId": "appr-001"})
     assert check(sign(relabelled)) == {"decision": "deny", "reason": "attempt_altered"}
@@ -134,6 +137,32 @@ def test_a_retry_after_expiry_does_not_undo_a_call_received_in_time() -> None:
     _paid(mock, attempt_id="attempt-1")
     clock[0] = T0 + timedelta(seconds=301)
     assert check(sign(_run(mock, _paid(mock, attempt_id="attempt-1")))) == ALLOW
+
+
+@pytest.mark.parametrize(("first", "retry", "verdict"), [
+    (300, 299, {"decision": "deny", "reason": "approval_outside_validity"}), (0, -1, ALLOW)])
+def test_the_first_call_logged_counts_even_if_the_clock_steps_back(
+        first: int, retry: int, verdict: dict[str, str]) -> None:
+    clock = [T0]
+    mock = _mock(clock)
+    clock[0] = T0 + timedelta(seconds=first)
+    _paid(mock, attempt_id="attempt-1")
+    clock[0] = T0 + timedelta(seconds=retry)
+    assert check(sign(_run(mock, _paid(mock, attempt_id="attempt-1")))) == verdict
+
+
+@pytest.mark.parametrize(("received", "reason"), [(299, None), (300, "approval_outside_validity")])
+def test_a_timeout_is_denied_only_for_what_the_service_shows(
+        received: int, reason: str | None) -> None:
+    clock = [T0]
+    mock = _mock(clock)
+    clock[0] = T0 + timedelta(seconds=received)
+    run = _run(mock, {**_paid(mock), "reply": "timeout"})
+    if reason is None:
+        with pytest.raises(CannotJudge):
+            judge(run)
+    else:
+        assert judge(run) == reason
 
 
 def _unsent(reply: str) -> dict[str, Any]:
@@ -187,8 +216,10 @@ def test_the_schema_requires_both_sources(change: Callable[[dict[str, Any]], obj
 
 
 def test_every_committed_record_gets_its_expected_verdict() -> None:
-    verdicts = {name: check(sign(record)) for name, (record, _) in build.RECORDS.items()}
+    folder = Path(build.__file__).parent
+    verdicts = {path.stem: check(json.loads(path.read_text(encoding="utf-8")))
+                for path in (folder / "records").glob("*.json")}
     assert verdicts == {
         "upi-paid-once": ALLOW, "upi-transport-retry": ALLOW,
         "upi-unlogged-call": {"decision": "deny", "reason": "attempt_missing"}}
-    assert verdicts == {name: expected for name, (_, expected) in build.RECORDS.items()}
+    assert verdicts == json.loads((folder / "expected.json").read_text(encoding="utf-8"))

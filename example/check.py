@@ -87,7 +87,7 @@ def judge(record: Any) -> str | None:
     if not record["recorded"]["calls"]:
         raise CannotJudge("the service received no call")
     # The service's clock, not the agent's. A late retry of a call received in time is no new use.
-    failure = _binding(approval, attempt, min(c["at"] for c in record["recorded"]["calls"]))
+    failure = _binding(approval, attempt, record["recorded"]["calls"][0]["at"])
     if failure:
         return failure
     if not _views_agree(attempt, effect, report):
