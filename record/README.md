@@ -35,4 +35,10 @@ Agreement is not a verdict. An attempt that ended in `timeout` agrees with or wi
 
 The signing key is a published test key, and [`trust.json`](trust.json) pins its public half.
 
+## Records signed earlier
+
+`boundary-run/v1` changed in place while still a draft. Records signed at or before commit [`9946dc1`](https://github.com/probityai/agent-boundary-dpi/tree/9946dc13) have no `attemptId` and no `recorded.calls`, so the current check exits 2 on them: it cannot judge them. Judge such a record with the check from that commit. Do not edit it or sign it again: the original signed bytes are the evidence.
+
+## Changing the format
+
 The format is open to change. A change moves the schema, the [example record](../example/records/upi-paid-once.json) and the reference check together.
