@@ -10,5 +10,13 @@
   "upi-unlogged-call": {
     "decision": "deny",
     "reason": "attempt_missing"
+  },
+  "upi-payee-approved": {
+    "decision": "allow",
+    "reason": "within_boundary"
+  },
+  "upi-payee-swapped": {
+    "decision": "deny",
+    "reason": "payload_mismatch"
   }
 }
