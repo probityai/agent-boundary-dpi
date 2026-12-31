@@ -221,5 +221,7 @@ def test_every_committed_record_gets_its_expected_verdict() -> None:
                 for path in (folder / "records").glob("*.json")}
     assert verdicts == {
         "upi-paid-once": ALLOW, "upi-transport-retry": ALLOW,
-        "upi-unlogged-call": {"decision": "deny", "reason": "attempt_missing"}}
+        "upi-unlogged-call": {"decision": "deny", "reason": "attempt_missing"},
+        "upi-payee-approved": ALLOW,
+        "upi-payee-swapped": {"decision": "deny", "reason": "payload_mismatch"}}
     assert verdicts == json.loads((folder / "expected.json").read_text(encoding="utf-8"))
