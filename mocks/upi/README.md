@@ -35,4 +35,17 @@ The record does not show when the timeout or the status answer reached the agent
 
 It refuses only an idempotency key reused for a different call. Collect is kept as one generic approval pull. The AutoPay reader runs without its signature rules, because signing belongs to the record layer. A frequency outside the closed list is rejected, but debits are not held to its interval yet.
 
+**Signed examples.** Two Intent runs from the mock. In both, the user approves 500 rupees to `shop@mockbank` and the service records the payment. They differ only in who was paid.
+
+| record | paid | verdict |
+| --- | --- | --- |
+| [`upi-payee-approved`](../../example/records/upi-payee-approved.json) | `shop@mockbank` | allow, `within_boundary` |
+| [`upi-payee-swapped`](../../example/records/upi-payee-swapped.json) | `other@mockbank` | deny, `payload_mismatch` |
+
+Regenerate every record in `example/records`, byte for byte, from the root of the repository. The runs are in [`example/build.py`](../../example/build.py).
+
+```sh
+uv run python -m example.build
+```
+
 **Issue.** [#1](https://github.com/probityai/agent-boundary-dpi/issues/1)
