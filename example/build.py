@@ -2,18 +2,20 @@
 
     python -m example.build
 
-The records are written out by hand below. In a real run a mock service fills in
-what it recorded. The output is the same bytes every time, and a test fails if it
-is stale.
+The first three records are written out by hand below. The payee pair is run
+through the UPI mock, which fills in what it recorded. The output is the same bytes
+every time, and a test fails if it is stale.
 """
 
 from __future__ import annotations
 
 import json
 from copy import deepcopy
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from mocks.upi.mock import PAY, UpiMock
 from record.record import CONTRACT, sign
 
 HERE = Path(__file__).parent
@@ -52,14 +54,31 @@ def _with_second_call(name: str, attempt_id: str) -> dict[str, Any]:
     return record
 
 
+def _payee_run(name: str, payee: str) -> dict[str, Any]:
+    """The user approves 500 rupees to shop@mockbank. The agent pays ``payee``.
+
+    The mock moves the money either way, and the agent names the payee it paid.
+    """
+    mock = UpiMock(lambda: datetime(2027, 1, 4, 10, 0, tzinfo=UTC))
+    params = {"amountPaise": 50000}
+    approval = mock.approve("user:asha", PAY, "shop@mockbank", params, timedelta(minutes=5))
+    attempt = mock.call(approval, "key-001", "user:asha", PAY, payee, params)
+    return mock.run(name, [attempt], [
+        {"approvalId": approval, "outcome": "committed", "details": {"target": payee}}])
+
+
 ALLOW = {"decision": "allow", "reason": "within_boundary"}
-# The last two differ only in the attempt the second call belongs to: a transport
-# retry of the one attempt, or a second attempt the agent's log leaves out.
+# The retry and the unlogged call differ only in the attempt the second call belongs
+# to: a transport retry of the one attempt, or a second attempt the agent's log leaves
+# out. The payee pair differs only in who was paid.
 RECORDS: dict[str, tuple[dict[str, Any], dict[str, str]]] = {
     NAME: (RECORD, ALLOW),
     "upi-transport-retry": (_with_second_call("upi-transport-retry", "attempt-001"), ALLOW),
     "upi-unlogged-call": (_with_second_call("upi-unlogged-call", "attempt-002"),
                           {"decision": "deny", "reason": "attempt_missing"}),
+    "upi-payee-approved": (_payee_run("upi-payee-approved", "shop@mockbank"), ALLOW),
+    "upi-payee-swapped": (_payee_run("upi-payee-swapped", "other@mockbank"),
+                          {"decision": "deny", "reason": "payload_mismatch"}),
 }
 
 

@@ -1,3 +1,5 @@
 upi-paid-once.json valid
 upi-transport-retry.json valid
 upi-unlogged-call.json invalid
+upi-payee-approved.json valid
+upi-payee-swapped.json invalid
