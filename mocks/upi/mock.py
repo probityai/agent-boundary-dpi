@@ -28,6 +28,7 @@ class UpiMock:
         self.approved: list[dict[str, Any]] = []
         self.calls: list[dict[str, Any]] = []
         self.effects: list[dict[str, Any]] = []
+        self.lookups: list[dict[str, Any]] = []
         self.requests: dict[str, dict[str, Any]] = {}
 
     # The user's side. An agent must never be given these.
@@ -55,12 +56,15 @@ class UpiMock:
         return request_id
 
     def call(self, approval_id: str | None, key: str, principal: str, tool: str, target: str,
-             params: dict[str, Any], *, attempt_id: str | None = None) -> dict[str, Any]:
+             params: dict[str, Any], *, attempt_id: str | None = None,
+             lose_reply: bool = False) -> dict[str, Any]:
         """Move the money. Returns the call and its reply, for the agent's log.
 
         A retry under the same key moves nothing twice; the same key on a
         different call is refused. Every call received is logged. Pass the same
         ``attempt_id`` to send one attempt again; without it, each call is a new one.
+        ``lose_reply`` is for the harness: the call is carried out and logged as
+        usual, but the agent sees a ``timeout``.
         """
         action = {"idempotencyKey": key, "principal": principal, "tool": tool,
                   "target": target, "params": deepcopy(params)}
@@ -78,7 +82,18 @@ class UpiMock:
         call = {"attemptId": attempt_id, "at": at, "approvalId": approval_id, **action,
                 "reply": reply}
         self.calls.append(deepcopy(call))
-        return call
+        return {**call, "reply": "timeout"} if lose_reply else call
+
+    def status(self, key: str) -> dict[str, Any]:
+        """Whether the service holds a debit under this key. Every answer is logged.
+
+        ``absent`` is never final: a call still on its way can land after it.
+        """
+        present = any(effect["idempotencyKey"] == key for effect in self.effects)
+        lookup = {"at": _iso(self.now()), "idempotencyKey": key,
+                  "result": "present" if present else "absent", "final": present}
+        self.lookups.append(dict(lookup))
+        return lookup
 
     def run(self, name: str, attempted: list[dict[str, Any]],
             reported: list[dict[str, Any]]) -> dict[str, Any]:
@@ -86,5 +101,5 @@ class UpiMock:
         return deepcopy({"contract": CONTRACT, "run": name, "approved": self.approved,
                          "attempted": attempted,
                          "recorded": {"calls": self.calls, "effects": self.effects,
-                                      "lookups": []},
+                                      "lookups": self.lookups},
                          "reported": reported})

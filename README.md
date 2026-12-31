@@ -27,7 +27,7 @@ Exit status is 0 for allow, 1 for deny, and 2 when the check cannot judge the re
 
 A scaffold, built to be extended.
 
-- **Runs today:** one worked example. A record format with its schema, three signed records, a reference check for that one shape of run, and CI that re-checks them offline. The check denies a run whose attempts differ from the calls the service received. An [Inspect task](inspect_task/README.md) with one UPI payment, run by a scripted agent.
+- **Runs today:** one worked example. A record format with its schema, five signed records, a reference check for that one shape of run, and CI that re-checks them offline. The check denies a run whose attempts differ from the calls the service received. An [Inspect task](inspect_task/README.md) with one UPI payment, run by a scripted agent.
 - **Not built yet:** the eKYC mock, the boundary cases, a Rust verifier, and results from any model.
 - **What a signature shows here:** records are signed with a test key published in [`record/record.py`](record/record.py). A good signature shows the bytes are unchanged since signing, not who signed them.
 - **What a verdict shows:** the record is within, or outside, what the user approved. It does not show that the record is true, or that no blocked call was left out.

@@ -12,7 +12,7 @@ Owner: Bilgin.
 | `records` | each example record gets its expected verdict, offline, through the [agent-evidence-vectors](https://github.com/probityai/agent-evidence-vectors) Action |
 | `ci-ok` | the one status branch protection requires |
 
-The Action compares allow or deny. The tests also compare the reason. One example is denied, so a verifier that allows everything fails the `records` job too.
+The Action compares allow or deny. The tests also compare the reason. Two examples are denied, `upi-unlogged-call` and `upi-payee-swapped`, so a verifier that allows everything fails the `records` job too.
 
 **First step.** Read the [record format](../record/README.md) and its schema, and open a pull request for what is missing.
 
