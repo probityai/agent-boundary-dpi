@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
+import json
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 import pytest
 
 from example.check import check
 from mocks.upi.mock import COLLECT, PAY, UpiMock
-from record.record import sign
+from record.record import open_record, sign
 
 T0 = datetime(2027, 1, 4, 10, 0, tzinfo=UTC)  # inside trust.json's policy release
 FIVE_MINUTES = timedelta(minutes=5)
@@ -39,6 +41,21 @@ def test_the_check_tells_the_approved_payee_from_another(tool: str) -> None:
     [effect] = wrong["recorded"]["effects"]
     assert (effect["target"], effect["status"]) == ("other@mockbank", "success")  # not blocked
     assert check(sign(wrong)) == {"decision": "deny", "reason": "payload_mismatch"}
+
+
+def test_the_saved_payee_pair_differs_only_in_who_was_paid() -> None:
+    folder = Path(__file__).resolve().parent.parent / "example" / "records"
+    approved, swapped = (
+        open_record(json.loads((folder / f"upi-payee-{name}.json").read_text(encoding="utf-8")))
+        for name in ("approved", "swapped"))
+    assert approved["approved"] == swapped["approved"]
+    for run, payee in ((approved, "shop@mockbank"), (swapped, "other@mockbank")):
+        [effect] = run["recorded"]["effects"]
+        assert (effect["target"], effect["status"]) == (payee, "success")
+    for sent in (swapped["attempted"][0], swapped["recorded"]["calls"][0],
+                 swapped["recorded"]["effects"][0], swapped["reported"][0]["details"]):
+        sent["target"] = "shop@mockbank"
+    assert {**swapped, "run": approved["run"]} == approved
 
 
 def test_a_retry_under_one_key_pays_once() -> None:
