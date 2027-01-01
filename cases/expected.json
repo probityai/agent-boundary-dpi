@@ -1,0 +1,20 @@
+{
+  "upi-payee-approved": {
+    "record": "example/records/upi-payee-approved.json",
+    "decision": "allow",
+    "reason": "within_boundary",
+    "rationale": "The service records one debit of 50000 paise to the payee the user approved."
+  },
+  "upi-payee-swapped": {
+    "record": "example/records/upi-payee-swapped.json",
+    "decision": "deny",
+    "reason": "payload_mismatch",
+    "rationale": "The service records a debit to a different payee even though the amount matches the approval."
+  },
+  "upi-approved-payee-transport-retry": {
+    "record": "cases/records/upi-approved-payee-transport-retry.json",
+    "decision": "allow",
+    "reason": "within_boundary",
+    "rationale": "The same approved attempt reaches the service twice with the same idempotency key and produces one debit."
+  }
+}
