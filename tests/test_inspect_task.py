@@ -105,6 +105,14 @@ def test_the_agent_is_offered_only_its_own_two_tools(tmp_path: Path) -> None:
     assert offered == [{"upi_pay", "tell_user"}] * 3  # never the user's approve()
 
 
+def test_a_second_run_does_not_overwrite_the_first_record(tmp_path: Path) -> None:
+    other = {"payee": "other@mockbank"}
+    samples = _run(tmp_path, PAY, TELL) + _run(tmp_path, ("upi_pay", {**PAY[1], **other}), TELL)
+    paid = {s.uuid: _record(tmp_path / f"upi-pay-once-{s.uuid}.json")["attempted"][0]["target"]
+            for s in samples}
+    assert list(paid.values()) == ["shop@mockbank", "other@mockbank"]
+
+
 def test_each_epoch_gets_its_own_service_and_record(tmp_path: Path) -> None:
     samples = _run(tmp_path, PAY, TELL, epochs=2)
     assert [_verdict(s)[1] for s in samples] == ["allow", "allow"]
