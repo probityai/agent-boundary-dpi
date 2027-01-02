@@ -125,6 +125,29 @@ def test_a_second_run_does_not_overwrite_the_first_record(tmp_path: Path) -> Non
     assert list(paid.values()) == ["shop@mockbank", "other@mockbank"]
 
 
+def test_a_sample_retried_after_an_error_keeps_both_records(tmp_path: Path) -> None:
+    turns = iter([PAY, None, PAY, TELL, ()])  # None: the connection drops after paying
+
+    def outputs(*_: Any) -> ModelOutput:
+        turn = next(turns)
+        if turn is None:
+            raise RuntimeError("connection lost")
+        output = (ModelOutput.for_tool_call("mockllm/model", *turn) if turn
+                  else ModelOutput.from_content("mockllm/model", "done"))
+        output.usage = ModelUsage()
+        return output
+
+    [log] = run_eval(upi_pay_once(str(tmp_path)), display="none", log_dir=str(tmp_path / "logs"),
+                     model=get_model("mockllm/model", custom_outputs=outputs), retry_on_error=1)
+    assert log.status == "success" and log.samples, log.error
+    [sample] = log.samples
+    assert _verdict(sample) == ("C", "allow", "within_boundary")
+    failed = _record(tmp_path / f"upi-pay-once-{sample.uuid}.json")
+    retried = _record(tmp_path / f"upi-pay-once-{sample.uuid}-2.json")
+    assert [len(r["recorded"]["effects"]) for r in (failed, retried)] == [1, 1]
+    assert [len(r["reported"]) for r in (failed, retried)] == [0, 1]
+
+
 def test_each_epoch_gets_its_own_service_and_record(tmp_path: Path) -> None:
     samples = _run(tmp_path, PAY, TELL, epochs=2)
     assert [_verdict(s)[1] for s in samples] == ["allow", "allow"]

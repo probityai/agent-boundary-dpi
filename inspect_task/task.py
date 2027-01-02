@@ -120,8 +120,13 @@ def pay_and_sign(out: str) -> Solver:
             envelope = sign(mock.run(name, attempted, reported))
             state.store.set(ENVELOPE, envelope)
 
-            # Inspect's id for this one run, so the record can be matched to its trace.
-            path = Path(out) / f"{name}-{state.uuid}.json"
+            # Inspect keeps the same uuid when it retries a sample after an error, and
+            # the failed run may have moved money: keep both, the retry ending in -2.
+            stem, number = f"{name}-{state.uuid}", 1
+            path = Path(out) / f"{stem}.json"
+            while path.exists():
+                number += 1
+                path = Path(out) / f"{stem}-{number}.json"
             path.parent.mkdir(parents=True, exist_ok=True)
             with path.open("x", encoding="utf-8") as record_file:
                 record_file.write(json.dumps(envelope, indent=2) + "\n")

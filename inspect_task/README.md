@@ -25,7 +25,7 @@ This has not been tried with a live model yet. Supply the provider package and A
 uv run --locked inspect eval inspect_task/task.py --model PROVIDER/MODEL
 ```
 
-The task saves each record in `runs/` with the Inspect sample UUID in its filename. Replace `UUID` with the value from the generated filename to check that record directly.
+The task saves each record in `runs/` with the Inspect sample UUID in its filename. If Inspect retries a sample after an error, both records are kept and the retry's filename ends in `-2`. Replace `UUID` with the value from the generated filename to check that record directly.
 
 ```sh
 uv run --locked python -m example.check runs/upi-pay-once-UUID.json
