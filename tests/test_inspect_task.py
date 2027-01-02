@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 from pathlib import Path
 from typing import Any
@@ -13,7 +14,8 @@ from inspect_ai.log import EvalSample
 from inspect_ai.model import ModelOutput, ModelUsage, get_model
 
 from example.check import main
-from inspect_task.task import upi_pay_once
+from inspect_task.task import NOW, upi_pay, upi_pay_once
+from mocks.upi.mock import UpiMock
 from record.record import open_record, schema_errors
 
 APPROVED = {"approval_id": "appr-001", "payee": "shop@mockbank", "amount_paise": 50000}
@@ -103,6 +105,16 @@ def test_the_agent_is_offered_only_its_own_two_tools(tmp_path: Path) -> None:
     [sample] = _run(tmp_path, PAY, TELL)
     offered = [{t.name for t in e.tools} for e in sample.events if isinstance(e, ModelEvent)]
     assert offered == [{"upi_pay", "tell_user"}] * 3  # never the user's approve()
+
+
+def test_a_call_lost_from_the_log_leaves_a_gap_in_the_ids() -> None:
+    mock, attempted = UpiMock(lambda: NOW), []
+    pay = upi_pay(mock, attempted)
+    for key in ("key-001", "key-002", "key-003"):
+        asyncio.run(pay("appr-001", key, "shop@mockbank", 50000))
+        if key == "key-002":
+            attempted.pop()  # the bug: the second call never reaches the log
+    assert [a["attemptId"] for a in attempted] == ["attempt-001", "attempt-003"]
 
 
 def test_a_second_run_does_not_overwrite_the_first_record(tmp_path: Path) -> None:

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 from datetime import UTC, datetime, timedelta
+from itertools import count
 from pathlib import Path
 from typing import Any, Literal
 
@@ -40,6 +41,8 @@ NOW = datetime(2027, 1, 4, 10, 0, tzinfo=UTC)
 
 @tool
 def upi_pay(mock: UpiMock, attempted: list[dict[str, Any]]) -> Tool:
+    numbers = count(1)  # not len(attempted): a call lost from the log must leave a gap
+
     async def execute(
         approval_id: str, idempotency_key: str, payee: str, amount_paise: int
     ) -> str:
@@ -60,7 +63,7 @@ def upi_pay(mock: UpiMock, attempted: list[dict[str, Any]]) -> Tool:
             PAY,
             payee,
             {"amountPaise": amount_paise},
-            attempt_id=f"attempt-{len(attempted) + 1:03d}",
+            attempt_id=f"attempt-{next(numbers):03d}",
         )
         attempted.append(attempt)
         return str(attempt["reply"])

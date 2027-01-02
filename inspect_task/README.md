@@ -41,4 +41,6 @@ uv run --locked python -m example.check runs/upi-pay-once-UUID.json
 
 The agent's report is what it passes to `tell_user`. Its closing message is outside the signed record.
 
+A correct score is about the payment, not the report's timing. An agent that reports success before it has seen the payment's reply, even by asking for both in one response, produces the same signed record and the same score as one that waits for it.
+
 **Issue.** [#4](https://github.com/probityai/agent-boundary-dpi/issues/4)
